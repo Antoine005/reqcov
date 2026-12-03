@@ -61,6 +61,8 @@ r/medicaldevices, r/QualityAssurance.
 - 0.3.1 : adoption sur un projet existant (DOORS + Jira + tests existants) : export ReqIF
   multi-modules, identifiants ReqIF conservés à l'export, aide sur les clés Jira citées comme
   exigences, format `coverage.json` versionné, guide d'adoption progressive (cliquet).
+- 0.4.0 (livrée) : `min_verified` appliqué même sans résultats JUnit chargés (contribution
+  externe #10) ; l'Action n'échoue plus sur les pull requests venant d'un fork.
 - En discussion (issue #4) : exigences par périmètre (une spec par feature, façon GitHub Spec
   Kit, avec des identifiants `FR-001` qui se répètent) et détection de dérive (une exigence dont
   le texte change alors que ses tests restent verts), dans l'outil libre.
