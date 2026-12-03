@@ -107,6 +107,38 @@ def _cfg(root, **rules):
     return cfg
 
 
+@pytest.mark.parametrize(
+    ("threshold", "junit", "expected"),
+    [
+        ("100", None, 1),
+        ("100", "<testsuite>", 1),
+        ("100", '<testsuite tests="0"/>', 1),
+        ("100", '<testsuite><testcase name="test_output"/></testsuite>', 0),
+        ("null", None, 0),
+        ("0", None, 0),
+    ],
+    ids=["missing", "malformed", "empty", "verified", "static-only", "zero-threshold"],
+)
+def test_check_verification_threshold(tmp_path, capsys, threshold, junit, expected):
+    (tmp_path / "requirements.md").write_text("## REQ-1 Correct output\n")
+    (tmp_path / "test_output.py").write_text(
+        '# @verifies REQ-1\ndef test_output():\n    assert True\n'
+    )
+    (tmp_path / "reqcov.yml").write_text(
+        "requirements: [requirements.md]\n"
+        "tests: [test_output.py]\n"
+        "junit: [result.xml]\n"
+        f"rules: {{min_test_coverage: 100, min_verified: {threshold}}}\n"
+        "report: {formats: []}\n"
+    )
+    if junit is not None:
+        (tmp_path / "result.xml").write_text(junit)
+
+    assert main(["check", "--root", str(tmp_path)]) == expected
+    output = capsys.readouterr()
+    assert ("no JUnit test results were loaded" in output.out + output.err) == bool(expected)
+
+
 def test_pytest_example_has_intentional_gap():
     root = os.path.join(EXAMPLES, "pytest-project")
     rep = analyze(_cfg(root))
