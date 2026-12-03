@@ -42,6 +42,15 @@ counts per status), `test_coverage_pct`, `verified_pct`, `unknown_ids`, `orphan_
 | `sources[]` | list | Markers in source files, same fields as `tests[]` |
 | `file`, `line` | string, int | Where the requirement is defined (`line` 0 when unknown) |
 | `jira` | list of strings | Linked issue keys (since 0.3) |
+| `scope`, `local_id` | string | Only for a scoped requirement: `001-user-auth` and `FR-001` for `id` `001-user-auth/FR-001` (since 0.5); `level` comes from `local_id` |
+| `drift` | string | Only with drift detection on: `confirmed`, `suspect`, `new`, or `""` for an obsolete requirement (since 0.5) |
+
+Keys added by an optional feature are written only when the feature is on, so the files of
+projects that do not use it stay byte-identical.
+
+With scopes configured, the top level also has `ambiguous_ids` (markers citing a short id that
+several scopes define: the fields of `tests[]` plus `candidates`, the scoped ids) and `summary`
+has `ambiguous_ids`. With drift detection on, `summary` has `suspect` and `unconfirmed`.
 
 `delta`: `base_sha`, `base_test_coverage_pct`, `test_coverage_change`, and the lists `added`,
 `removed`, `improved`, `regressed`, `other` of `{req_id, title, before, after}`.

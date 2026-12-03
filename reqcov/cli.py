@@ -4,6 +4,7 @@
     reqcov report  ... same options, never fails the build
     reqcov init    write an example reqcov.yml
     reqcov list    print requirements found
+    reqcov confirm ID... | --all   record the current text of requirements (drift detection)
 """
 from __future__ import annotations
 
@@ -44,7 +45,54 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--force", action="store_true")
     l = sub.add_parser("list", help="list requirements found")
     _common(l)
+    k = sub.add_parser("confirm", help="record the current text of requirements (drift detection)")
+    k.add_argument("ids", nargs="*", help="requirement ids to confirm (scoped or short when unambiguous)")
+    k.add_argument("--all", action="store_true", help="confirm every requirement and drop removed ones")
+    k.add_argument("--config", "-c", help="path to reqcov.yml (default: auto-detect in root)")
+    k.add_argument("--root", "-r", default=".", help="repository root (default: .)")
     return p
+
+
+def _confirm(args) -> int:
+    from .drift import confirm
+    from .scopes import Resolver
+
+    cfg = Config.load(args.config, root=args.root)
+    if not cfg.drift_file:
+        print("[reqcov] drift detection is off: set `drift: {file: reqcov-confirmed.yml}` in reqcov.yml", file=sys.stderr)
+        return 2
+    if not args.ids and not args.all:
+        print("[reqcov] give the ids to confirm, or --all", file=sys.stderr)
+        return 2
+    cfg.junit = []
+    report = analyze(cfg, evaluate=False)
+    resolver = Resolver({rid: rc.requirement for rid, rc in report.requirements.items()})
+    ids: List[str] = []
+    for cited in args.ids:
+        rid, candidates = resolver.resolve(cited)
+        if rid is None:
+            what = f"is defined in several scopes ({', '.join(candidates)})" if candidates else "is not defined"
+            print(f"[reqcov] {cited} {what}", file=sys.stderr)
+            return 1
+        if report.requirements[rid].requirement.status == "obsolete":
+            print(f"[reqcov] {rid} is obsolete: it is not tracked", file=sys.stderr)
+            return 1
+        ids.append(rid)
+    path = os.path.join(cfg.root, cfg.drift_file)
+    try:
+        changed, removed = confirm(report, path, ids, everything=args.all)
+    except ValueError as exc:
+        print(f"[reqcov] cannot read {path}: {exc} (`reqcov confirm --all` rewrites it)", file=sys.stderr)
+        return 1
+    if not changed and not removed:
+        print("[reqcov] nothing to confirm: the confirmation file is up to date")
+        return 0
+    if changed:
+        print(f"[reqcov] confirmed {len(changed)}: {', '.join(changed)}")
+    if removed:
+        print(f"[reqcov] dropped {len(removed)} removed: {', '.join(removed)}")
+    print(f"[reqcov] wrote {path}")
+    return 0
 
 
 def _load(args) -> Config:
@@ -84,6 +132,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"wrote {path}")
         return 0
 
+    if args.cmd == "confirm":
+        return _confirm(args)
+
     cfg = _load(args)
     report = analyze(cfg, evaluate=False)
     if getattr(args, "baseline", None) or getattr(args, "base_ref", None):
@@ -100,7 +151,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"[{level}]")
             for rc in rows:
                 r = rc.requirement
-                print(f"  {r.id:<12} {rc.verification_status:<10} {r.title[:70]}")
+                drift = f"{rc.drift:<10} " if report.drift_enabled else ""
+                print(f"  {r.id:<12} {rc.verification_status:<10} {drift}{r.title[:70]}")
         return 0
 
     if not args.no_report:

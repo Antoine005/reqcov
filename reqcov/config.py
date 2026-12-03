@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+import re
 from typing import Any, Dict, List, Optional, Union
 
 import yaml
@@ -10,6 +11,10 @@ import yaml
 DEFAULT_CONFIG_NAMES = ("reqcov.yml", "reqcov.yaml", ".reqcov.yml")
 
 DEFAULT_ID_PATTERN = r"[A-Z][A-Z0-9_]*-\d+"
+
+# A scope names a group of requirements whose ids restart from 1 (one GitHub Spec Kit feature:
+# specs/001-user-auth/spec.md). Scoped ids read "001-user-auth/FR-001".
+SCOPE_RE = re.compile(r"[A-Za-z0-9_.-]+")
 
 
 @dataclass
@@ -23,6 +28,8 @@ class Rules:
     require_source_for: List[str] = field(default_factory=list)  # levels that must have an implements link
     allow_derived: bool = True  # if False, missing parent is an error instead of warning
     fail_on_coverage_drop: bool = False  # error when coverage drops or a requirement loses its test (needs a baseline)
+    fail_on_suspect: bool = True  # drift: a requirement's text changed since it was confirmed (error; false: warning)
+    fail_on_unconfirmed: bool = False  # drift: a requirement was never confirmed (error; false: info)
 
 
 @dataclass
@@ -65,6 +72,15 @@ class Config:
     report: ReportConfig = field(default_factory=ReportConfig)
     jira: JiraConfig = field(default_factory=JiraConfig)
     reqif: ReqifConfig = field(default_factory=ReqifConfig)
+    # requirement glob -> scope: "{dir}" (the file's directory name), "{stem}" (its name) or a literal
+    requirement_scopes: Dict[str, str] = field(default_factory=dict)
+    # test / source glob -> scope used to resolve short ids (FR-001) cited in those files
+    scope_map: Dict[str, str] = field(default_factory=dict)
+    drift_file: str = ""  # committed file of confirmed requirement texts; empty: drift detection off
+
+    @property
+    def scoped(self) -> bool:
+        return bool(self.requirement_scopes)
 
     @staticmethod
     def load(path: Optional[str] = None, root: Optional[str] = None) -> "Config":
@@ -94,6 +110,10 @@ class Config:
                     val = [val]
                 # accept list of {path: ...} too
                 cfg.__dict__[key] = [v["path"] if isinstance(v, dict) else str(v) for v in val]
+                if key == "requirements":
+                    for v in val:
+                        if isinstance(v, dict) and v.get("scope"):
+                            cfg.requirement_scopes[str(v["path"])] = str(v["scope"])
         rules = data.get("rules") or {}
         for k, v in rules.items():
             if hasattr(cfg.rules, k):
@@ -116,6 +136,23 @@ class Config:
             raise ValueError("reqif.id_prefix must be a string or a mapping {specification name: prefix}")
         if cfg.reqif.parent_end not in ("target", "source"):
             raise ValueError(f"reqif.parent_end must be 'target' or 'source', not {cfg.reqif.parent_end!r}")
+        for template in cfg.requirement_scopes.values():
+            literal = template.replace("{dir}", "x").replace("{stem}", "x")
+            if not SCOPE_RE.fullmatch(literal):
+                raise ValueError(f"requirements scope {template!r}: use {{dir}}, {{stem}} or letters, digits, '.', '_', '-'")
+        scope_map = data.get("scope_map") or {}
+        if not isinstance(scope_map, dict):
+            raise ValueError("scope_map must be a mapping {test or source glob: scope}")
+        for pattern, scope in scope_map.items():
+            if not SCOPE_RE.fullmatch(str(scope)):
+                raise ValueError(f"scope_map: {scope!r} is not a valid scope (letters, digits, '.', '_', '-')")
+            cfg.scope_map[str(pattern)] = str(scope)
+        drift = data.get("drift") or {}
+        if isinstance(drift, str):
+            drift = {"file": drift}
+        if not isinstance(drift, dict):
+            raise ValueError("drift must be a mapping {file: path}")
+        cfg.drift_file = str(drift.get("file") or "")
         return cfg
 
 
@@ -155,6 +192,21 @@ report:
   out_dir: reqcov-report
   formats: [html, csv, json, md]  # also: pdf (audit matrix), reqif (round-trip to DOORS, Polarion...)
   title: "Software Requirements Traceability"
+
+# Optional: one spec per feature with ids restarting at 1 (GitHub Spec Kit). Each file's
+# requirements get a scope, so specs/001-user-auth/spec.md defines 001-user-auth/FR-001.
+# requirements:
+#   - path: specs/*/spec.md
+#     scope: "{dir}"
+# Tests cite the scoped id, or the short one (FR-001) when their file declares its scope
+# (`pytestmark = pytest.mark.spec("001-user-auth")`, a `@spec 001-user-auth` comment, or here):
+# scope_map:
+#   tests/auth/**: 001-user-auth
+
+# Optional: drift detection. A requirement whose text changed since it was confirmed is
+# "suspect" until someone checks its tests and runs `reqcov confirm <id>`.
+# drift:
+#   file: reqcov-confirmed.yml
 
 # Optional: requirement metadata `Jira: PROJ-12` becomes a link to the issue.
 # jira:

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+Both features from [#4](https://github.com/Antoine005/reqcov/issues/4); projects that do not
+turn them on get byte-identical reports.
+- Requirement scopes, for one spec per feature with ids restarting at 1 (GitHub Spec Kit). A
+  `requirements` entry takes `scope: "{dir}"` (or `"{stem}"`, or a fixed name), and its ids
+  become `001-user-auth/FR-001`. Tests cite the scoped id, or the short one when their file
+  declares its scope (`pytestmark = pytest.mark.spec(...)`, a `@spec` comment, or `scope_map`
+  in reqcov.yml). A short id that several scopes define is reported as `AMBIGUOUS_ID`, never
+  guessed. Parents written as short ids resolve within the requirement's own scope.
+- Drift detection: with `drift: {file: reqcov-confirmed.yml}`, a requirement whose text changed
+  since it was confirmed is `SUSPECT` (`fail_on_suspect`, error by default), one never confirmed
+  is `UNCONFIRMED` (`fail_on_unconfirmed`, info by default). New command
+  `reqcov confirm <id>... | --all` records the current text and writes nothing when nothing
+  changed. Formatting-only edits are not changes.
+- `coverage.json` stays `schema: 1`: new keys `scope`, `local_id`, `drift`, `ambiguous_ids`,
+  written only when the feature is on.
+- New example `examples/speckit-project`.
+
 ## 0.4.0 — 2026-12-03
 One behaviour change that can turn an existing CI red: see `min_verified` below.
 - `rules.min_verified` is enforced even when no JUnit results were loaded (missing, empty or

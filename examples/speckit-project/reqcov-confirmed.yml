@@ -1,0 +1,35 @@
+# Requirements confirmed by a reviewer, written by `reqcov confirm`. Commit it with the code.
+# A requirement whose text no longer matches is reported as suspect until its tests are
+# checked and it is confirmed again.
+version: 1
+requirements:
+  001-user-auth/FR-001:
+    hash: d1bc905429b0da22
+    text: System MUST lock an account after five consecutive failed sign-in attempts
+    tests:
+    - tests/test_auth.py::test_account_locks_after_five_failures
+  001-user-auth/FR-002:
+    hash: ca131b3130431699
+    text: System MUST reset the failed-attempt counter after a successful sign-in
+    tests:
+    - tests/test_auth.py::test_success_resets_the_counter
+  001-user-auth/SC-001:
+    hash: b6f8a4e95a4a36fb
+    text: A locked account stays locked until an administrator unlocks it
+    tests:
+    - tests/test_auth.py::test_locked_account_stays_locked
+  002-billing/FR-001:
+    hash: e626506c7af8675c
+    text: System MUST compute an invoice total as the sum of its line items
+    tests:
+    - tests/test_billing.py::test_invoice_total_sums_line_items
+  002-billing/FR-002:
+    hash: e4de7fb034487a13
+    text: System MUST reject an invoice without any line item
+    tests:
+    - tests/test_billing.py::test_invoice_without_items_is_rejected
+  002-billing/SC-001:
+    hash: 74a4afa94a59d986
+    text: An invoice total is always rounded to the cent
+    tests:
+    - tests/test_billing.py::test_total_is_rounded_to_the_cent
