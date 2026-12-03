@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-03
 Both features from [#4](https://github.com/Antoine005/reqcov/issues/4); projects that do not
 turn them on get byte-identical reports.
 - Requirement scopes, for one spec per feature with ids restarting at 1 (GitHub Spec Kit). A
