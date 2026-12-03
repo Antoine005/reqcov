@@ -259,6 +259,50 @@ measuring, then stop regressions, then raise the bar.
 Nothing here writes to DOORS or Jira, and no step needs a server or a token: everything is
 computed from the commit.
 
+## One spec per feature (GitHub Spec Kit)
+
+[Spec Kit](https://github.com/github/spec-kit) gives each feature its own
+`specs/<feature>/spec.md`, and each one numbers its requirements from `FR-001` again. Give
+those files a scope, and every id becomes unique: `001-user-auth/FR-001`, `002-billing/FR-001`.
+
+```yaml
+requirements:
+  - path: specs/*/spec.md
+    scope: "{dir}"     # the directory name; also "{stem}" (file name) or a fixed name
+```
+
+A test cites the scoped id, or the short one when its file says which spec it belongs to:
+
+```python
+pytestmark = pytest.mark.spec("001-user-auth")   # or a `# @spec 001-user-auth` comment
+
+@pytest.mark.req("FR-001")                         # = 001-user-auth/FR-001
+def test_account_locks_after_five_failures(): ...
+```
+
+`scope_map` in `reqcov.yml` does the same by path (`tests/auth/**: 001-user-auth`). A short id
+without a declared scope resolves only when a single spec defines it; when several do, reqcov
+reports `AMBIGUOUS_ID` and links the test to none of them. Projects without `scope` read ids
+exactly as before. See [`examples/speckit-project`](https://github.com/Antoine005/reqcov/tree/main/examples/speckit-project).
+
+## Requirement drift
+
+When a requirement's wording changes ("five failed attempts" becomes "three"), its tests keep
+passing against the old meaning. Turn on drift detection:
+
+```yaml
+drift:
+  file: reqcov-confirmed.yml   # committed with the code
+```
+
+`reqcov confirm --all` records the current text of every requirement. From then on, a
+requirement whose text changed is reported as `SUSPECT` (an error; `fail_on_suspect: false`
+makes it a warning) until someone checks its tests and runs `reqcov confirm <id>`; the diff of
+`reqcov-confirmed.yml` in the pull request is the review. Formatting-only edits (line wrapping,
+emphasis, list markers) do not count. A requirement never confirmed is reported as
+`UNCONFIRMED` (info; `fail_on_unconfirmed: true` makes it an error), and `reqcov confirm`
+writes nothing when nothing changed.
+
 ## Configuration (`reqcov.yml`)
 
 ```yaml
@@ -278,6 +322,10 @@ rules:
   require_source_for: []        # levels that must have an @implements
   allow_derived: true           # missing parent = warning (false: error)
   fail_on_coverage_drop: false  # with --base-ref: regression = error
+  fail_on_suspect: true         # drift: text changed since confirmed = error (false: warning)
+  fail_on_unconfirmed: false    # drift: never confirmed = error (false: info)
+drift:
+  file: reqcov-confirmed.yml    # optional, see "Requirement drift"
 report:
   out_dir: reqcov-report
   formats: [html, csv, json, md]  # + pdf, reqif
@@ -309,6 +357,7 @@ installing anything.
 | [`examples/pytest-project`](https://github.com/Antoine005/reqcov/tree/main/examples/pytest-project) | Python, pytest | SYS→SRS levels, one deliberate gap and one orphan test | [open](https://antoine005.github.io/reqcov/pytest-project/index.html) |
 | [`examples/ceedling-unity`](https://github.com/Antoine005/reqcov/tree/main/examples/ceedling-unity) | C, Ceedling/Unity | HLR→LLR, `@implements` in sources, a failing test propagating to two requirements | [open](https://antoine005.github.io/reqcov/ceedling-unity/index.html) |
 | [`examples/googletest`](https://github.com/Antoine005/reqcov/tree/main/examples/googletest) | C++, GoogleTest | one-line requirements, `Suite.Name` results | [open](https://antoine005.github.io/reqcov/googletest/index.html) |
+| [`examples/speckit-project`](https://github.com/Antoine005/reqcov/tree/main/examples/speckit-project) | Python, GitHub Spec Kit | two features both numbering `FR-001`, short ids in a scoped test file, drift detection | — |
 | [`examples/gitlab-ci.yml`](https://github.com/Antoine005/reqcov/blob/main/examples/gitlab-ci.yml) | GitLab CI | merge-request delta and report artifact | — |
 
 ## Status and roadmap
@@ -322,8 +371,8 @@ export, versioned `coverage.json`.
 `0.3.2` — documentation: reqcov is free and open source only; README readable on PyPI.
 `0.4.0` — `min_verified` is enforced when no JUnit results are loaded; the Action no longer
 fails on pull requests from forks.
-Under discussion ([#4](https://github.com/Antoine005/reqcov/issues/4)): per-spec requirement
-scopes (GitHub Spec Kit layouts) and requirement drift detection. Planned: StrictDoc input.
+Unreleased: per-spec requirement scopes (GitHub Spec Kit layouts) and requirement drift
+detection ([#4](https://github.com/Antoine005/reqcov/issues/4)). Planned: StrictDoc input.
 
 ## Read more
 

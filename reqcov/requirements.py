@@ -308,9 +308,16 @@ def parse_yaml(rel: str, text: str, id_re: re.Pattern, findings: List[Finding]) 
 
 
 def load_requirements(
-    root: str, files: List[str], id_pattern: str, findings: List[Finding], reqif_cfg: Optional["ReqifConfig"] = None
+    root: str,
+    files: List[str],
+    id_pattern: str,
+    findings: List[Finding],
+    reqif_cfg: Optional["ReqifConfig"] = None,
+    scopes: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Requirement]:
+    """Requirements by id. A file listed in ``scopes`` gives its requirements ``scope/id`` ids."""
     from .reqif import load_reqif  # local import: reqif.py uses the key tables above
+    from .scopes import apply_scope
 
     id_re = re.compile(id_pattern)
     out: Dict[str, Requirement] = {}
@@ -322,7 +329,10 @@ def load_requirements(
             reqs = parse_yaml(rel, read_text(root, rel), id_re, findings)
         else:
             reqs = parse_markdown(rel, read_text(root, rel), id_re, findings)
+        scope = (scopes or {}).get(rel)
         for r in reqs:
+            if scope:
+                apply_scope(r, scope)
             if r.id in out:
                 findings.append(
                     Finding("error", "DUPLICATE_ID", f"{r.id} defined twice (also in {out[r.id].file}:{out[r.id].line})", r.file, r.line)

@@ -5,4 +5,5 @@
 - Statuses live in `models.RequirementCoverage.verification_status`; rules in `coverage.evaluate_rules`.
 - Run `python -m pytest -q`; the three `examples/` projects are the integration fixtures — keep their
   intentional gap (pytest: SRS-13 uncovered, one orphan test) and failure (ceedling: LLR-12 failing).
+  `examples/speckit-project` (scopes + drift) must stay clean: no error, every requirement confirmed.
 - Code in English, business docs in French (docs/PRD.md).

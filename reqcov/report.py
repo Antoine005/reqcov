@@ -103,8 +103,35 @@ def write_csv(report: CoverageReport, path: str) -> None:
 JSON_SCHEMA = 1
 
 
+def _requirement_json(rc, report: CoverageReport) -> Dict:
+    out = {
+        "id": rc.requirement.id,
+        "level": rc.requirement.level,
+        "title": rc.requirement.title,
+        "parents": rc.requirement.parents,
+        "children": rc.children,
+        "verification": rc.requirement.verification,
+        "req_status": rc.requirement.status,
+        "status": rc.verification_status,
+        "tests": [dataclasses.asdict(t) for t in rc.tests],
+        "results": [dataclasses.asdict(r) for r in rc.results],
+        "sources": [dataclasses.asdict(s) for s in rc.sources],
+        "file": rc.requirement.file,
+        "line": rc.requirement.line,
+        "jira": rc.requirement.jira,
+    }
+    # keys added by optional features appear only when the feature is on, so the files of
+    # projects that do not use them stay byte-identical
+    if rc.requirement.scope:
+        out["scope"] = rc.requirement.scope
+        out["local_id"] = rc.requirement.local_id
+    if report.drift_enabled:
+        out["drift"] = rc.drift
+    return out
+
+
 def to_json(report: CoverageReport) -> Dict:
-    return {
+    data = {
         "schema": JSON_SCHEMA,
         "reqcov": __version__,
         "generated_at": report.generated_at,
@@ -118,25 +145,7 @@ def to_json(report: CoverageReport) -> Dict:
             "errors": len(report.errors),
             "warnings": len(report.warnings),
         },
-        "requirements": [
-            {
-                "id": rc.requirement.id,
-                "level": rc.requirement.level,
-                "title": rc.requirement.title,
-                "parents": rc.requirement.parents,
-                "children": rc.children,
-                "verification": rc.requirement.verification,
-                "req_status": rc.requirement.status,
-                "status": rc.verification_status,
-                "tests": [dataclasses.asdict(t) for t in rc.tests],
-                "results": [dataclasses.asdict(r) for r in rc.results],
-                "sources": [dataclasses.asdict(s) for s in rc.sources],
-                "file": rc.requirement.file,
-                "line": rc.requirement.line,
-                "jira": rc.requirement.jira,
-            }
-            for rc in report.requirements.values()
-        ],
+        "requirements": [_requirement_json(rc, report) for rc in report.requirements.values()],
         "unknown_ids": [dataclasses.asdict(u) for u in report.unknown_ids],
         "orphan_tests": [dataclasses.asdict(t) for t in report.orphan_tests],
         "findings": [dataclasses.asdict(f) for f in report.findings],
@@ -153,6 +162,12 @@ def to_json(report: CoverageReport) -> Dict:
             "other": [dataclasses.asdict(c) for c in report.delta.other],
         },
     }
+    if report.scoped:
+        data["summary"]["ambiguous_ids"] = len(report.ambiguous_ids)
+        data["ambiguous_ids"] = [{**dataclasses.asdict(ref), "candidates": c} for ref, c in report.ambiguous_ids]
+    if report.drift_enabled:
+        data["summary"].update(report.drift_counts())
+    return data
 
 
 def _jira_links(keys: List[str], jira_url: str) -> str:
@@ -189,6 +204,9 @@ def render_markdown(report: CoverageReport, max_rows: int = 30, jira_url: str = 
             continue
         cov = 100.0 * sum(1 for rc in t if rc.has_test) / len(t)
         lines.append(f"- **{level}**: {cov:.0f}% of {len(t)} testable requirements have a test")
+    if report.drift_enabled:
+        dc = report.drift_counts()
+        lines.append(f"- **Drift**: {dc['suspect']} suspect (text changed since confirmed), {dc['unconfirmed']} never confirmed")
     lines.append("")
     if report.errors:
         lines.append(f"### ❌ {len(report.errors)} error(s)")

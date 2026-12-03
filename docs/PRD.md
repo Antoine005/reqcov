@@ -63,9 +63,10 @@ r/medicaldevices, r/QualityAssurance.
   exigences, format `coverage.json` versionné, guide d'adoption progressive (cliquet).
 - 0.4.0 (livrée) : `min_verified` appliqué même sans résultats JUnit chargés (contribution
   externe #10) ; l'Action n'échoue plus sur les pull requests venant d'un fork.
-- En discussion (issue #4) : exigences par périmètre (une spec par feature, façon GitHub Spec
-  Kit, avec des identifiants `FR-001` qui se répètent) et détection de dérive (une exigence dont
-  le texte change alors que ses tests restent verts), dans l'outil libre.
+- Non publié (issue #4) : exigences par périmètre (une spec par feature, façon GitHub Spec Kit,
+  avec des identifiants `FR-001` qui se répètent, lus comme `001-user-auth/FR-001`) et détection
+  de dérive (une exigence dont le texte change alors que ses tests restent verts est « suspecte »
+  jusqu'à `reqcov confirm`), dans l'outil libre.
 
 Écarté volontairement, pour garder l'outil ouvert et facile à adopter :
 - appels à l'API Jira depuis la CI (jeton, réseau, différences Cloud / Data Center, résultat non

@@ -1,0 +1,20 @@
+# GitHub Spec Kit layout: one spec per feature, each numbering FR-001, SC-001... from 1.
+requirements:
+  - path: specs/*/spec.md
+    scope: "{dir}"          # specs/001-user-auth/spec.md defines 001-user-auth/FR-001
+sources: [src/**/*.py]
+tests: [tests/**/*.py]
+junit: [reports/junit.xml]
+
+# A requirement whose text changes is "suspect" until `reqcov confirm <id>`.
+drift:
+  file: reqcov-confirmed.yml
+
+rules:
+  min_test_coverage: 100
+  fail_on_unknown_ids: true
+  fail_on_suspect: true
+
+report:
+  title: "Spec Kit example — requirements traceability"
+  project: "speckit-example"

@@ -53,3 +53,11 @@ jobs:
           root: examples/googletest
           artifact-name: reqcov-googletest-example
           comment: "false"
+      - name: Run example test-suite (Spec Kit)
+        run: cd examples/speckit-project && python -m pytest -q --junitxml=reports/junit.xml
+      - name: reqcov on Spec Kit example (scopes + drift, must pass)
+        uses: ./
+        with:
+          root: examples/speckit-project
+          artifact-name: reqcov-speckit-example
+          comment: "false"

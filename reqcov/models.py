@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:  # pragma: no cover - avoids a circular import
     from .delta import Delta
@@ -22,6 +22,8 @@ class Requirement:
     line: int = 0
     level: str = ""  # derived from id prefix, e.g. "SYS", "SRS"
     reqif_id: str = ""  # SPEC-OBJECT IDENTIFIER when read from ReqIF, reused on export
+    scope: str = ""  # set when the requirement file is scoped; id is then "scope/local_id"
+    local_id: str = ""  # the id as written in the file (FR-001), when scoped
 
     def __post_init__(self) -> None:
         if not self.level and "-" in self.id:
@@ -61,6 +63,8 @@ class RequirementCoverage:
     children: List[str] = field(default_factory=list)
     results: List[TestResult] = field(default_factory=list)
     unknown_parents: List[str] = field(default_factory=list)
+    drift: str = ""  # with drift detection: confirmed | suspect | new ("" when off or obsolete)
+    confirmed_text: str = ""  # the text that was confirmed, when suspect
 
     @property
     def has_test(self) -> bool:
@@ -108,6 +112,10 @@ class CoverageReport:
     git_sha: str = ""
     title: str = "Requirements Traceability"
     delta: Optional["Delta"] = None  # set when compared against a baseline
+    scoped: bool = False  # requirement scopes are configured
+    ambiguous_ids: List[Tuple[Reference, List[str]]] = field(default_factory=list)  # short id, candidates
+    drift_enabled: bool = False
+    stale_confirmations: List[str] = field(default_factory=list)  # confirmed ids that no longer exist
 
     # ---- summary helpers -------------------------------------------------
     def by_level(self) -> Dict[str, List[RequirementCoverage]]:
@@ -136,6 +144,15 @@ class CoverageReport:
         if not t:
             return 100.0
         return 100.0 * sum(1 for rc in t if rc.verification_status == "verified") / len(t)
+
+    def drift_counts(self) -> Dict[str, int]:
+        c = {"suspect": 0, "unconfirmed": 0}
+        for rc in self.requirements.values():
+            if rc.drift == "suspect":
+                c["suspect"] += 1
+            elif rc.drift == "new":
+                c["unconfirmed"] += 1
+        return c
 
     def counts(self) -> Dict[str, int]:
         c = {"total": 0, "uncovered": 0, "covered": 0, "verified": 0, "failing": 0, "skipped": 0, "n/a": 0}
