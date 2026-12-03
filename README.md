@@ -126,7 +126,8 @@ jobs:
 
 The action posts (and keeps updating) one sticky comment on the pull request, writes the
 summary to the job page, emits annotations on the requirement lines that are uncovered or
-failing, and uploads the report directory as an artifact.
+failing, and uploads the report directory as an artifact. On a pull request from a fork the
+token is read-only: the comment is skipped with a warning and the summary stays on the job page.
 
 | Input | Default | Meaning |
 |---|---|---|
@@ -269,7 +270,7 @@ junit:        [reports/*.xml]
 markers: [req, requirement, implements, verifies, satisfies, trace]
 rules:
   min_test_coverage: 100        # % of testable requirements with ≥ 1 test
-  min_verified: null            # % that must be verified (needs junit)
+  min_verified: null            # % that must be verified (needs junit; no results loaded = error)
   fail_on_unknown_ids: true
   fail_on_orphan_tests: false
   fail_on_failing_tests: true
