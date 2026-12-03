@@ -120,11 +120,14 @@ runs:
         BODY_FILE="${{ steps.run.outputs.report_dir }}/summary.md"
         [ -f "$BODY_FILE" ] || exit 0
         { cat "$BODY_FILE"; echo; echo "[Full traceability matrix]($RUN_URL) (workflow artifact)"; } > /tmp/reqcov-comment.md
-        EXISTING=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- reqcov -->")) | .id' | head -n1)
+        # A pull request from a fork gets a read-only token: the comment cannot be posted,
+        # which must not fail the job (the summary is already on the job page).
+        skip() { echo "::warning title=reqcov::could not post the pull-request comment (read-only token, e.g. a pull request from a fork); the summary is on the job page"; exit 0; }
+        EXISTING=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- reqcov -->")) | .id' | head -n1) || skip
         if [ -n "$EXISTING" ]; then
-          gh api -X PATCH "repos/$REPO/issues/comments/$EXISTING" -F body=@/tmp/reqcov-comment.md >/dev/null
+          gh api -X PATCH "repos/$REPO/issues/comments/$EXISTING" -F body=@/tmp/reqcov-comment.md >/dev/null || skip
         else
-          gh api "repos/$REPO/issues/$PR/comments" -F body=@/tmp/reqcov-comment.md >/dev/null
+          gh api "repos/$REPO/issues/$PR/comments" -F body=@/tmp/reqcov-comment.md >/dev/null || skip
         fi
 
     - name: Fail on rule violations

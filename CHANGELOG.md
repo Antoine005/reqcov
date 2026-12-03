@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- `rules.min_verified` is enforced even when no JUnit results were loaded (missing, empty or
+  unreadable report): `reqcov check` now fails instead of silently skipping the rule, and the
+  `VERIFIED` error says that no results were loaded. Set `min_verified: null` for a static-only
+  check that runs before the tests (#10).
+- Action: on a pull request from a fork the token is read-only, so the sticky comment cannot be
+  posted; the step now emits a warning instead of failing the job.
+
 ## 0.3.2 — 2026-11-11
 Documentation and packaging only; the analysis and the reports are unchanged.
 - reqcov is free and open source (MIT) with no paid tier: the planned hosted version and its
