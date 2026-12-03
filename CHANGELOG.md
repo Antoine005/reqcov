@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-03
+One behaviour change that can turn an existing CI red: see `min_verified` below.
 - `rules.min_verified` is enforced even when no JUnit results were loaded (missing, empty or
   unreadable report): `reqcov check` now fails instead of silently skipping the rule, and the
   `VERIFIED` error says that no results were loaded. Set `min_verified: null` for a static-only
