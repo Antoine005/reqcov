@@ -138,7 +138,7 @@ token is read-only: the comment is skipped with a warning and the summary stays 
 | `comment` | `true` | post and update the sticky pull-request comment |
 | `upload-report` | `true` | upload the report directory as an artifact |
 | `artifact-name` | `reqcov-report` | name of that artifact |
-| `version` | the Action's own code | pip spec (`==0.4.0`), used only when the Action's copy of reqcov is not available |
+| `version` | the Action's own code | pip spec (`==0.5.0`), used only when the Action's copy of reqcov is not available |
 | `compare-base` | `true` | on pull requests, show the delta against the base commit |
 | `base-ref` | PR base commit | git ref to compare against |
 | `github-token` | `github.token` | token used to post the comment |
@@ -371,8 +371,9 @@ export, versioned `coverage.json`.
 `0.3.2` — documentation: reqcov is free and open source only; README readable on PyPI.
 `0.4.0` — `min_verified` is enforced when no JUnit results are loaded; the Action no longer
 fails on pull requests from forks.
-Unreleased: per-spec requirement scopes (GitHub Spec Kit layouts) and requirement drift
-detection ([#4](https://github.com/Antoine005/reqcov/issues/4)). Planned: StrictDoc input.
+`0.5.0` — per-spec requirement scopes (GitHub Spec Kit layouts) and requirement drift
+detection ([#4](https://github.com/Antoine005/reqcov/issues/4)).
+Planned: StrictDoc input.
 
 ## Read more
 
