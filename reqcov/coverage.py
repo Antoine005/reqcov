@@ -143,10 +143,11 @@ def evaluate_rules(report: CoverageReport, cfg: Config) -> None:
     pct = report.test_coverage_pct()
     if pct + 1e-9 < rules.min_test_coverage:
         f.append(Finding("error", "COVERAGE", f"test coverage of requirements {pct:.1f}% is below the required {rules.min_test_coverage:.1f}%"))
-    if rules.min_verified is not None and report.results:
+    if rules.min_verified is not None:
         v = report.verified_pct()
         if v + 1e-9 < rules.min_verified:
-            f.append(Finding("error", "VERIFIED", f"verified requirements {v:.1f}% is below the required {rules.min_verified:.1f}%"))
+            hint = " (no JUnit test results were loaded)" if not report.results else ""
+            f.append(Finding("error", "VERIFIED", f"verified requirements {v:.1f}% is below the required {rules.min_verified:.1f}%{hint}"))
 
     if report.delta is not None:
         d = report.delta
